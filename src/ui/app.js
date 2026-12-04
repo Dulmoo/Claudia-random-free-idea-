@@ -44,6 +44,7 @@ export class App {
       btnZoomIn: $('btn-zoom-in'), btnZoomOut: $('btn-zoom-out'), btnFit: $('btn-fit'),
       stMarbles: $('st-marbles'), stNotes: $('st-notes'), stTime: $('st-time'), stZoom: $('st-zoom'), stCoords: $('st-coords'),
       dlgHelp: $('dlg-help'), dlgPresets: $('dlg-presets'), presetGrid: $('preset-grid'),
+      dlgShare: $('dlg-share'), shareUrl: $('share-url'), btnShareCopy: $('btn-share-copy'),
       dlgWav: $('dlg-wav'), selWavLen: $('sel-wav-len'), btnWavGo: $('btn-wav-go'), wavStatus: $('wav-status'),
     };
     this.prefs = this.loadPrefs();
@@ -514,17 +515,29 @@ export class App {
   }
 
   async shareLink() {
+    let url;
     try {
-      const code = await encodeMachine(this.machine);
-      const url = `${location.origin}${location.pathname}#m=${code}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        this.toast(`Link kopiert (${url.length} Zeichen) – jeder kann deine Maschine damit öffnen.`);
-      } catch {
-        window.prompt('Link zum Teilen (Strg+C zum Kopieren):', url);
-      }
+      url = `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname}#m=${await encodeMachine(this.machine)}`;
     } catch (err) {
       this.toast(`Teilen fehlgeschlagen: ${err.message}`);
+      return;
+    }
+    if (await this.copyText(url)) {
+      this.toast(`Link kopiert (${url.length} Zeichen) – jeder kann deine Maschine damit öffnen.`);
+      return;
+    }
+    // Clipboard unavailable (e.g. sandboxed frame): show the link so it can be copied by hand.
+    this.dom.shareUrl.value = url;
+    this.dom.dlgShare.showModal();
+    this.dom.shareUrl.select();
+  }
+
+  async copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -698,13 +711,17 @@ export class App {
     });
 
     // dialogs
-    for (const dlg of [d.dlgHelp, d.dlgPresets, d.dlgWav]) {
+    for (const dlg of [d.dlgHelp, d.dlgPresets, d.dlgWav, d.dlgShare]) {
       dlg.addEventListener('click', (e) => {
         if (e.target === dlg) dlg.close();
       });
       dlg.querySelector('[data-close]')?.addEventListener('click', () => dlg.close());
     }
     d.btnWavGo.addEventListener('click', () => this.exportWav(Number(d.selWavLen.value)));
+    d.btnShareCopy.addEventListener('click', async () => {
+      d.shareUrl.select();
+      this.toast((await this.copyText(d.shareUrl.value)) ? 'Link kopiert.' : 'Markiert – bitte mit Strg+C kopieren.');
+    });
 
     window.addEventListener('hashchange', async () => {
       if (!location.hash.startsWith('#m=')) return;

@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { startServer } from '../tools/serve.mjs';
+import { buildSingleFile } from '../tools/build.mjs';
 
 async function loadPlaywright() {
-  const candidates = ['playwright', '/opt/node-tools/node_modules/playwright/index.js'];
+  const candidates = ['/opt/node-tools/node_modules/playwright/index.js', 'playwright'];
   for (const c of candidates) {
     try {
       const mod = await import(c);
@@ -29,8 +31,8 @@ const base = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 
 const results = [];
-async function test(name, fn, { viewport = { width: 1360, height: 820 }, url = base, fresh = true } = {}) {
-  const ctx = await browser.newContext({ viewport, acceptDownloads: true });
+async function test(name, fn, { viewport = { width: 1360, height: 820 }, url = base, hasTouch = false } = {}) {
+  const ctx = await browser.newContext({ viewport, acceptDownloads: true, hasTouch });
   const page = await ctx.newPage();
   const problems = [];
   page.on('console', (m) => {
@@ -53,7 +55,6 @@ async function test(name, fn, { viewport = { width: 1360, height: 820 }, url = b
   } finally {
     await ctx.close();
   }
-  void fresh;
 }
 
 const app = (page, fn, arg) => page.evaluate(`(${fn.toString()})(window.__murmelwerk, ${JSON.stringify(arg ?? null)})`);
@@ -250,6 +251,24 @@ await test('Teilen-Link: Maschine überlebt den Round-Trip über die URL', async
   await page2.close();
 });
 
+await test('Teilen: ohne Zwischenablage-Recht erscheint ein Dialog, mit Recht wird kopiert', async (page, ctx) => {
+  await page.click('#btn-share');
+  await page.waitForSelector('#dlg-share[open]');
+  const url = await page.inputValue('#share-url');
+  assert.ok(url.startsWith(base) && url.includes('#m='), `unerwarteter Link: ${url.slice(0, 80)}`);
+  await page.keyboard.press('Escape');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.replace(/\/$/, '') });
+  await page.click('#btn-share');
+  await page.waitForFunction(() => /Link kopiert/.test(document.getElementById('toast').textContent));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+  // der kopierte Link lädt dieselbe Maschine
+  const page2 = await ctx.newPage();
+  await page2.goto(url);
+  await page2.waitForFunction(() => window.__murmelwerk?.machine?.elements?.length > 0);
+  assert.equal(await page2.inputValue('#machine-name'), await page.inputValue('#machine-name'));
+  await page2.close();
+});
+
 await test('Datei-Export (JSON) und Import', async (page) => {
   await app(page, (a) => a.loadPreset('beat-box'));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-file').then(() => page.click('#menu-file [data-act=save]'))]);
@@ -338,12 +357,42 @@ await test('Mobile Ansicht: Panel als Schublade, Werkzeuge erreichbar', async (p
   await shot(page, '07-mobil');
 }, { viewport: { width: 390, height: 780 } });
 
+await test('Touch: Zwei-Finger-Pinch zoomt, Tippen setzt Murmeln', async (page, ctx) => {
+  await ready(page);
+  const cdp = await ctx.newCDPSession(page);
+  const box = await page.locator('#view').boundingBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const scale0 = await app(page, (a) => a.camera.scale);
+  const pts = (d) => [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(60) });
+  for (let d = 60; d <= 160; d += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(d) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.ok((await app(page, (a) => a.camera.scale)) > scale0 * 1.5, 'Pinch zoomt nicht');
+  await app(page, (a) => { a.sim.world.marbles.length = 0; a.setTool('marble'); });
+  await page.touchscreen.tap(cx, cy);
+  await page.waitForTimeout(100);
+  assert.equal(await app(page, (a) => a.sim.world.marbles.length), 1);
+}, { hasTouch: true });
+
 await test('Zufallsgenerator-Karte in der Galerie funktioniert', async (page) => {
   await page.click('#btn-start-browse');
   await page.locator('#preset-grid .preset-card.dice').click();
   assert.match(await page.inputValue('#machine-name'), /#\d+/);
   assert.equal(await page.locator('#dlg-presets[open]').count(), 0);
 });
+
+const built = await buildSingleFile();
+await test('Gebaute Einzeldatei (dist/murmelwerk.html) startet per file:// und klingt', async (page) => {
+  assert.ok(built.bytes < 400 * 1024, `Einzeldatei zu groß: ${built.bytes}`);
+  assert.equal(await page.locator('script[src], link[rel=stylesheet]').count(), 0, 'es darf nichts extern nachgeladen werden');
+  await page.click('#btn-start');
+  await page.waitForFunction(() => window.__murmelwerk.engine?.stats.played > 3, null, { timeout: 15000 });
+  await page.click('#btn-presets');
+  await page.locator('#preset-grid .preset-card').nth(3).click();
+  await page.waitForTimeout(1500);
+  assert.equal(await page.inputValue('#machine-name'), 'Beat-Box');
+}, { url: pathToFileURL(built.file).href });
 
 await browser.close();
 server.close();

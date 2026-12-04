@@ -206,6 +206,8 @@ kbd { background: #1b2036; border: 1px solid var(--line-2); border-bottom-width:
 .preset-card.dice { justify-content: center; background: linear-gradient(160deg, rgba(255, 107, 214, .14), rgba(56, 225, 255, .1)); }
 .dice-art { font-size: 54px; text-align: center; padding: 18px 0 6px; }
 
+.share-url { width: 100%; resize: none; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; color: var(--text); padding: 8px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+
 /* ---------------------------------------------------------------- Schmale Bildschirme */
 @media (max-width: 1520px) {
   #spectrum, .brand span { display: none; }
@@ -227,9 +229,13 @@ kbd { background: #1b2036; border: 1px solid var(--line-2); border-bottom-width:
   .mini > span { display: none; }
   .brand span { display: none; }
   #st-coords { display: none; }
+  .group.actions { flex-wrap: wrap; }
 }
 @media (max-width: 560px) {
   #topbar { gap: 6px 8px; padding: 6px 8px; }
+  .spacer, .hint-bar { display: none; }
+  .group.actions { width: 100%; }
+  .btn { padding: 5px 9px; }
   .name { width: 100%; order: -1; }
   .group.music .mini:not(:first-child) { display: none; }
   .btn.round { width: 32px; height: 32px; }

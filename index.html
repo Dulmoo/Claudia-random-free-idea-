@@ -188,6 +188,15 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-share" class="dlg">
+    <div class="dlg-head"><h2>Link zum Teilen</h2><button type="button" class="btn round" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlg-body">
+      <p>Dieser Link enthält die komplette Maschine. Kopiere ihn und schicke ihn weiter – wer ihn öffnet, sieht und hört genau das, was du gebaut hast.</p>
+      <textarea id="share-url" class="share-url" readonly rows="4" aria-label="Link zur Maschine"></textarea>
+      <div class="btn-row"><button id="btn-share-copy" class="btn primary" type="button">Link kopieren</button></div>
+    </div>
+  </dialog>
+
   <noscript><p style="padding:2rem;color:#fff">Murmelwerk benötigt JavaScript.</p></noscript>
   <script type="module" src="src/main.js"></script>
 </body>

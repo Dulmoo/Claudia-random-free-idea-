@@ -57,8 +57,8 @@ export const PRESETS = [
     description: 'Drei Windmühlen im Dreivierteltakt schleudern Murmeln durch eine Moll-Landschaft. Trichter halten alles im Kreislauf.',
     build: () =>
       build('Windmühlen-Walzer', { bpm: 90, scale: 'minor', root: 9, gravity: 850, bounds: 'loop', quant: 3, reverb: 0.5, delay: 0.28 }, (add) => {
-        add('emitter', 560, 90, { beats: 3, count: 3, speed: 0, spread: 10, hue: 280 });
-        add('emitter', 1040, 90, { beats: 3, phase: 1.5, count: 3, speed: 0, spread: 10, hue: 30 });
+        add('emitter', 560, 90, { beats: 3, count: 6, speed: 0, spread: 10, hue: 280 });
+        add('emitter', 1040, 90, { beats: 3, phase: 1.5, count: 6, speed: 0, spread: 10, hue: 30 });
         add('wall', 40, 170, {}, 470, 310);
         add('wall', 1560, 170, {}, 1130, 310);
         add('spinner', 620, 470, { arms: 3, len: 130, beats: 3, dir: 'cw', inst: 'glocken', degree: 0, step: 2, octave: 0 });
