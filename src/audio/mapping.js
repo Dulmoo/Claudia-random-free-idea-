@@ -7,6 +7,14 @@ import { hueForInstrument } from './instrumentMeta.js';
 
 const WORLD_WIDTH = 1600;
 
+/** Fraction of a grid step within which a slightly late event is pulled back to the previous grid line. */
+export const QUANT_GRACE = 0.3;
+
+/** Grid spacing in seconds for the machine's quantisation setting (0 = off). */
+export function quantStep(settings) {
+  return settings.quant > 0 ? 60 / settings.bpm / settings.quant : 0;
+}
+
 export function velocityFromSpeed(speed) {
   return clamp(Math.pow(Math.max(speed, 0) / 900, 0.55), 0.08, 1);
 }
