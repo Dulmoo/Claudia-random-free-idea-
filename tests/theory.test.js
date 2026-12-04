@@ -104,3 +104,9 @@ test('quantizeTime snaps to the next grid line', () => {
   assert.ok(Math.abs(quantizeTime(2.0001, 0.1, 0.25) - 2.1) < 1e-9);
   assert.equal(quantizeTime(1.01, 0, 0), 1.01);
 });
+
+test('quantizeTime with grace pulls events that are just late back to the grid line', () => {
+  assert.equal(quantizeTime(1.01, 0, 0.25, 0.3), 1.0);
+  assert.equal(quantizeTime(1.1, 0, 0.25, 0.3), 1.25);
+  assert.equal(quantizeTime(0.99, 0, 0.25, 0.3), 1.0);
+});

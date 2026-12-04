@@ -11,10 +11,14 @@ export function velocityFromSpeed(speed) {
   return clamp(Math.pow(Math.max(speed, 0) / 900, 0.55), 0.08, 1);
 }
 
-/** Snaps time `t` forward to the next grid line (grid origin t0, spacing `step`). step <= 0 disables. */
-export function quantizeTime(t, t0, step) {
+/**
+ * Snaps time `t` to a grid (origin t0, spacing `step`; step <= 0 disables).
+ * Normally the next grid line is chosen. With `grace` (fraction of a step, e.g. 0.3) events that fall
+ * just after a grid line are pulled back to it instead of being pushed a whole step later.
+ */
+export function quantizeTime(t, t0, step, grace = 0) {
   if (!(step > 0)) return t;
-  const k = Math.ceil((t - t0) / step - 1e-9);
+  const k = Math.ceil((t - t0) / step - 1e-9 - grace);
   return t0 + k * step;
 }
 

@@ -329,3 +329,10 @@ test('advance() consumes real time in fixed steps and respects the step cap', ()
   const n2 = w.advance(10);
   assert.ok(n2 <= 40, `capped steps=${n2}`);
 });
+
+test('loop bounds brake marbles on re-entry so energy cannot grow without limit', () => {
+  const w = makeWorld({}, { boundsMode: 'loop', gravity: 900 });
+  const m = w.addMarble(800, 100, 0, 0, { r: 8 });
+  run(w, 40);
+  assert.ok(Math.hypot(m.vx, m.vy) < 1500, `speed after 40 s of looping = ${Math.hypot(m.vx, m.vy)}`);
+});

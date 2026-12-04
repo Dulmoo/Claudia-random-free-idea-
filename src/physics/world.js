@@ -17,6 +17,7 @@ const REST_THRESHOLD = 40; // below this approach speed there is no bounce (kill
 const EVENT_MIN_SPEED = 28; // minimum approach speed for a "hit" event
 const EVENT_COOLDOWN = 0.06; // seconds between events of the same marble/collider pair
 const PORTAL_COOLDOWN = 0.4;
+const LOOP_ENTRY_SPEED = 220;
 const GRID_CELL = 64;
 const GRID_OFFSET_X = 256;
 const GRID_OFFSET_Y = 768;
@@ -635,9 +636,16 @@ export class World {
           if (m.y > H - m.r) {
             m.y = H - m.r;
             if (m.vy > 0) m.vy = m.vy > REST_THRESHOLD ? -m.vy * 0.5 : 0;
+          } else if (m.y < m.r) {
+            m.y = m.r;
+            if (m.vy < 0) m.vy *= -0.6;
           }
         } else if (m.y > H + 50) {
+          // re-entry at the top: slow down, otherwise the free-fall energy would grow with every lap
           m.y = -50;
+          m.vy = Math.min(m.vy, LOOP_ENTRY_SPEED);
+          m.vx = clamp(m.vx, -LOOP_ENTRY_SPEED, LOOP_ENTRY_SPEED);
+          m.w = 0;
         }
       }
     }
