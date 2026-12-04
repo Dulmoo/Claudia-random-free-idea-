@@ -1,1 +1,194 @@
-<!doctype html><title>t</title>
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d17">
+  <meta name="description" content="Murmelwerk – baue Klang-Murmelmaschinen: Echtzeit-Physik, Synthesizer und Sequencer in einem Browser-Tab.">
+  <title>Murmelwerk – die Klang-Murmelmaschine</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d17'/%3E%3Ccircle cx='11' cy='20' r='6' fill='%2338e1ff'/%3E%3Ccircle cx='21' cy='12' r='5' fill='%23ff6bd6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand" aria-label="Murmelwerk">
+        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="11" cy="20" r="6" fill="#38e1ff"/><circle cx="21" cy="12" r="5" fill="#ff6bd6"/><circle cx="9.3" cy="18" r="1.6" fill="#fff" opacity=".7"/></svg>
+        <span>Murmelwerk</span>
+      </div>
+      <input id="machine-name" class="name" type="text" maxlength="60" spellcheck="false" aria-label="Name der Maschine" value="">
+
+      <div class="group transport" role="group" aria-label="Wiedergabe">
+        <button id="btn-play" class="btn round primary" type="button" title="Start (Leertaste)" aria-label="Start">▶</button>
+        <button id="btn-reset" class="btn round" type="button" title="Zurücksetzen (R)" aria-label="Zurücksetzen">⟲</button>
+        <select id="sel-speed" class="sel" title="Simulationsgeschwindigkeit" aria-label="Geschwindigkeit">
+          <option value="0.25">¼×</option>
+          <option value="0.5">½×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+        <button id="btn-mute" class="btn round" type="button" title="Ton an/aus" aria-label="Ton" aria-pressed="false">🔊</button>
+      </div>
+
+      <div class="group music" role="group" aria-label="Musik">
+        <label class="mini" title="Tempo in Schlägen pro Minute">
+          <span>BPM</span>
+          <input id="in-bpm" type="number" min="40" max="240" step="1" value="104" inputmode="numeric">
+        </label>
+        <label class="mini">
+          <span>Skala</span>
+          <select id="sel-scale" class="sel"></select>
+        </label>
+        <label class="mini">
+          <span>Grundton</span>
+          <select id="sel-root" class="sel narrow"></select>
+        </label>
+        <label class="mini vol" title="Lautstärke">
+          <span>Vol</span>
+          <input id="range-volume" type="range" min="0" max="1" step="0.01" value="0.8">
+        </label>
+      </div>
+
+      <canvas id="spectrum" width="112" height="30" aria-hidden="true"></canvas>
+
+      <div class="spacer"></div>
+
+      <div class="group actions" role="group" aria-label="Aktionen">
+        <button id="btn-presets" class="btn" type="button" title="Beispiel-Maschinen">Galerie</button>
+        <button id="btn-random" class="btn" type="button" title="Zufällige Maschine würfeln">🎲 Würfeln</button>
+        <button id="btn-undo" class="btn round" type="button" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled>↶</button>
+        <button id="btn-redo" class="btn round" type="button" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled>↷</button>
+        <button id="btn-share" class="btn" type="button" title="Link zur Maschine kopieren">Teilen</button>
+        <div class="menu-wrap">
+          <button id="btn-file" class="btn" type="button" aria-haspopup="true" aria-controls="menu-file">Datei ▾</button>
+          <div id="menu-file" class="menu" hidden role="menu">
+            <button type="button" role="menuitem" data-act="new">Neue Maschine</button>
+            <button type="button" role="menuitem" data-act="save">Als Datei speichern (JSON)</button>
+            <button type="button" role="menuitem" data-act="load">Datei laden …</button>
+            <hr>
+            <button type="button" role="menuitem" data-act="wav">Als WAV exportieren …</button>
+            <button type="button" role="menuitem" data-act="share">Link kopieren</button>
+          </div>
+        </div>
+        <button id="btn-help" class="btn round" type="button" title="Hilfe (?)" aria-label="Hilfe">?</button>
+        <button id="btn-panel" class="btn round only-narrow" type="button" title="Eigenschaften" aria-label="Eigenschaften">☰</button>
+      </div>
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+    </header>
+
+    <nav id="toolbar" aria-label="Werkzeuge"></nav>
+
+    <main id="stage">
+      <canvas id="view" tabindex="0" aria-label="Murmelmaschine – Zeichenfläche"></canvas>
+      <div id="hint" class="hint-bar" aria-live="polite"></div>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button id="btn-zoom-in" class="btn round" type="button" title="Hineinzoomen (+)" aria-label="Hineinzoomen">+</button>
+        <button id="btn-zoom-out" class="btn round" type="button" title="Herauszoomen (−)" aria-label="Herauszoomen">−</button>
+        <button id="btn-fit" class="btn round" type="button" title="Alles zeigen (0)" aria-label="Alles zeigen">⛶</button>
+      </div>
+      <div id="overlay-start" class="overlay">
+        <div class="card">
+          <h1>Murmelwerk</h1>
+          <p class="lead">Baue Maschinen, in denen Murmeln fallen, rollen, springen – und dabei Musik machen.</p>
+          <p>Jede Berührung klingt: Klangstäbe, Xylophone, Bolzen, Trommeln und Windmühlen verwandeln Physik in Melodien, Rhythmen und Klangteppiche.</p>
+          <div class="btn-row center">
+            <button id="btn-start" class="btn primary big" type="button">▶ Maschine starten</button>
+            <button id="btn-start-browse" class="btn big" type="button">Galerie öffnen</button>
+          </div>
+          <p class="small">Tipp: Mit Kopfhörern oder guten Lautsprechern klingt es am schönsten. Der Ton startet erst nach deinem Klick.</p>
+        </div>
+      </div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <aside id="panel" aria-label="Eigenschaften">
+      <div class="tabs" role="tablist">
+        <button id="tab-element" class="tab" type="button" role="tab" aria-selected="false">Bauteil</button>
+        <button id="tab-machine" class="tab active" type="button" role="tab" aria-selected="true">Maschine</button>
+      </div>
+      <div id="panel-body"></div>
+    </aside>
+
+    <footer id="statusbar">
+      <span id="st-marbles">0 Murmeln</span>
+      <span id="st-notes">0.0 Noten/s</span>
+      <span id="st-time">0.0 s</span>
+      <span class="grow"></span>
+      <span id="st-coords" title="Mauszeiger in Weltkoordinaten">0, 0</span>
+      <span id="st-zoom">100 %</span>
+    </footer>
+  </div>
+
+  <dialog id="dlg-help" class="dlg wide">
+    <div class="dlg-head"><h2>Willkommen im Murmelwerk</h2><button type="button" class="btn round" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlg-body help">
+      <section>
+        <h3>So funktioniert’s</h3>
+        <p><b>Spender</b> lassen im Takt Murmeln fallen. Wenn eine Murmel ein klingendes Bauteil berührt, erklingt ein Ton – seine Tonhöhe stammt aus der gewählten <b>Skala</b>, die Lautstärke aus der Aufprallstärke, die Stereoposition aus der Stelle auf der Leinwand. Alles ist an das <b>Tempo</b> gekoppelt: Spender, Windmühlen und Schlägel arbeiten in Schlägen, nicht in Sekunden.</p>
+        <p>Mit <b>Quantisierung</b> (Reiter „Maschine“) rasten die Töne auf ein Raster ein – so wird aus Zufall ein Groove.</p>
+      </section>
+      <section>
+        <h3>Bedienung</h3>
+        <ul>
+          <li><b>Zeichnen:</b> Werkzeug links wählen, Klick bzw. Ziehen auf der Leinwand.</li>
+          <li><b>Auswählen &amp; bearbeiten:</b> Bauteil anklicken – rechts erscheinen Instrument, Tonstufe, Drehtempo u. v. m. Griffe an den Enden verschieben Länge und Richtung.</li>
+          <li><b>Mehrfachauswahl:</b> Mit dem Auswahl-Werkzeug einen Rahmen aufziehen oder Umschalt+Klick.</li>
+          <li><b>Ansicht:</b> Mausrad = Zoomen, rechte/mittlere Maustaste ziehen = Verschieben, auf Touchscreens zwei Finger.</li>
+          <li><b>Murmeln werfen:</b> Werkzeug „Murmel setzen“ – gedrückt halten für einen Strom.</li>
+          <li><b>Teilen:</b> „Teilen“ kopiert einen Link, der die komplette Maschine enthält. „Datei“ speichert und lädt JSON oder exportiert eine WAV-Aufnahme.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Tastenkürzel</h3>
+        <div class="keys">
+          <div><kbd>Leertaste</kbd> Start / Pause</div>
+          <div><kbd>R</kbd> Zurücksetzen</div>
+          <div><kbd>Strg</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd> Rückgängig / Wiederholen</div>
+          <div><kbd>Strg</kbd>+<kbd>D</kbd> Duplizieren</div>
+          <div><kbd>Strg</kbd>+<kbd>C</kbd> / <kbd>V</kbd> Kopieren / Einfügen</div>
+          <div><kbd>Strg</kbd>+<kbd>A</kbd> Alles auswählen</div>
+          <div><kbd>Entf</kbd> Löschen</div>
+          <div><kbd>←↑↓→</kbd> Verschieben (Umschalt = grob)</div>
+          <div><kbd>0</kbd> Alles zeigen</div>
+          <div><kbd>+</kbd> <kbd>−</kbd> Zoomen</div>
+          <div><kbd>Esc</kbd> Auswahl aufheben</div>
+          <div><kbd>V</kbd> <kbd>M</kbd> <kbd>X</kbd> <kbd>S</kbd> <kbd>K</kbd> <kbd>T</kbd> <kbd>Y</kbd> … Werkzeuge (siehe Tooltips)</div>
+        </div>
+      </section>
+      <section>
+        <h3>Bauteile</h3>
+        <ul class="parts">
+          <li><b>Spender</b> – wirft Murmeln im Takt aus.</li>
+          <li><b>Klangstab / Trommel / Xylophon / Bolzen / Pilz</b> – klingende Flächen mit wählbarem Instrument.</li>
+          <li><b>Windmühle &amp; Schlägel</b> – bewegte Bauteile, im Takt der Maschine.</li>
+          <li><b>Rampe &amp; Förderband</b> – leise Wege für Murmeln.</li>
+          <li><b>Fänger</b> – nimmt Murmeln auf und schickt sie zu einem Spender zurück.</li>
+          <li><b>Schwerkraftquelle &amp; Gebläse</b> – Kraftfelder.</li>
+          <li><b>Portal</b> – Teleport zwischen zwei Toren.</li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-presets" class="dlg wide">
+    <div class="dlg-head"><h2>Galerie</h2><button type="button" class="btn round" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlg-body">
+      <p class="small">Wähle eine Maschine als Ausgangspunkt – du kannst sie danach beliebig umbauen. Deine aktuelle Maschine bleibt über „Rückgängig“ erreichbar.</p>
+      <div id="preset-grid" class="grid"></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-wav" class="dlg">
+    <div class="dlg-head"><h2>Als WAV exportieren</h2><button type="button" class="btn round" data-close aria-label="Schließen">✕</button></div>
+    <div class="dlg-body">
+      <p>Die Maschine wird im Hintergrund schneller als in Echtzeit berechnet und mit dem Synthesizer zu einer 16-Bit-Stereo-Datei gemischt (inklusive Hall und Echo-Ausklang).</p>
+      <label class="field"><span>Länge</span><select id="sel-wav-len" class="sel"></select></label>
+      <div class="btn-row"><button id="btn-wav-go" class="btn primary" type="button">Rendern &amp; herunterladen</button></div>
+      <p id="wav-status" class="small" role="status"></p>
+    </div>
+  </dialog>
+
+  <noscript><p style="padding:2rem;color:#fff">Murmelwerk benötigt JavaScript.</p></noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

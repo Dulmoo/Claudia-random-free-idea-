@@ -145,22 +145,12 @@ export const ELEMENTS = {
       BOUNCE(0.3, 1),
     ],
     build(el, ctx, out) {
-      const { keys, tilt, bounce, inst } = el.p;
-      const sgn = el.x2 >= el.x ? 1 : -1;
-      const len = Math.hypot(el.x2 - el.x, el.y2 - el.y);
-      const keyLen = clamp((len / keys) * 0.92, 18, 80);
-      const dx = sgn * Math.cos(rad(tilt));
-      const dy = Math.sin(rad(tilt));
-      for (let i = 0; i < keys; i++) {
-        const t = (i + 0.5) / keys;
-        const cx = el.x + (el.x2 - el.x) * t;
-        const cy = el.y + (el.y2 - el.y) * t;
+      const { bounce, inst } = el.p;
+      xyloKeys(el).forEach((k, i) => {
         out.colliders.push(capsule({
-          ax: cx - (dx * keyLen) / 2, ay: cy - (dy * keyLen) / 2,
-          bx: cx + (dx * keyLen) / 2, by: cy + (dy * keyLen) / 2,
-          r: 4, restitution: bounce, friction: 0.35, sound: inst !== 'none', elementId: el.id, part: i,
+          ...k, r: 4, restitution: bounce, friction: 0.35, sound: inst !== 'none', elementId: el.id, part: i,
         }));
-      }
+      });
     },
     ...segmentGeometry(),
   },
@@ -179,8 +169,8 @@ export const ELEMENTS = {
       OCTAVE(0), BOUNCE(0.5, 1),
     ],
     build(el, ctx, out) {
-      const { arms, len, beats, dir, bounce, inst } = el.p;
-      const omega = ((dir === 'ccw' ? -1 : 1) * TAU) / (beats * ctx.beat);
+      const { arms, len, bounce, inst } = el.p;
+      const omega = spinnerOmega(el.p, ctx.beat);
       for (let i = 0; i < arms; i++) {
         const a = (i * TAU) / arms;
         out.colliders.push(capsule({
@@ -212,12 +202,12 @@ export const ELEMENTS = {
       INST('tom'), DEGREE(0), OCTAVE(-1), BOUNCE(0.8),
     ],
     build(el, ctx, out) {
-      const { len, center, amp, beats, phase, bounce, inst } = el.p;
+      const { len, bounce, inst } = el.p;
       out.colliders.push(capsule({
         ax: el.x, ay: el.y, bx: el.x + len, by: el.y, r: 5,
         restitution: bounce, friction: 0.3, sound: inst !== 'none', elementId: el.id, part: 0,
         pivotX: el.x, pivotY: el.y,
-        motion: { type: 'swing', center: rad(center), amp: rad(amp), omega: TAU / (beats * ctx.beat), phase: phase * TAU },
+        motion: paddleMotion(el.p, ctx.beat),
       }));
       out.colliders.push(circle({ x: el.x, y: el.y, r: 8, restitution: 0.4, sound: false, elementId: el.id, part: 99 }));
     },
@@ -387,6 +377,41 @@ function angleHandle(el, dist) {
       e.p.angle = Math.round(Math.atan2(y - e.y, x - e.x) / DEG / 5) * 5;
     },
   };
+}
+
+// ------------------------------------------------------------------ shared geometry (physics + renderer)
+
+/** Angular velocity (rad/s) of a spinner; positive = clockwise on screen. */
+export function spinnerOmega(p, beat) {
+  return ((p.dir === 'ccw' ? -1 : 1) * TAU) / (p.beats * beat);
+}
+
+export function paddleMotion(p, beat) {
+  return { type: 'swing', center: rad(p.center), amp: rad(p.amp), omega: TAU / (p.beats * beat), phase: p.phase * TAU };
+}
+
+/** Current angle of the paddle arm at simulation time t. */
+export function paddleAngle(p, beat, t) {
+  const m = paddleMotion(p, beat);
+  return m.center + m.amp * Math.sin(m.omega * t + m.phase);
+}
+
+/** Key capsules (absolute coordinates) of a xylophone element. */
+export function xyloKeys(el) {
+  const { keys, tilt } = el.p;
+  const sgn = el.x2 >= el.x ? 1 : -1;
+  const len = Math.hypot(el.x2 - el.x, el.y2 - el.y);
+  const keyLen = clamp((len / keys) * 0.92, 18, 80);
+  const dx = sgn * Math.cos(rad(tilt));
+  const dy = Math.sin(rad(tilt));
+  const out = [];
+  for (let i = 0; i < keys; i++) {
+    const t = (i + 0.5) / keys;
+    const cx = el.x + (el.x2 - el.x) * t;
+    const cy = el.y + (el.y2 - el.y) * t;
+    out.push({ ax: cx - (dx * keyLen) / 2, ay: cy - (dy * keyLen) / 2, bx: cx + (dx * keyLen) / 2, by: cy + (dy * keyLen) / 2 });
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ public helpers
