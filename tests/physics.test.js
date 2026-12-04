@@ -336,3 +336,26 @@ test('loop bounds brake marbles on re-entry so energy cannot grow without limit'
   run(w, 40);
   assert.ok(Math.hypot(m.vx, m.vy) < 1500, `speed after 40 s of looping = ${Math.hypot(m.vx, m.vy)}`);
 });
+
+test('marbles that lie still for too long dissolve and free their slot', () => {
+  const w = makeWorld({ colliders: [capsule({ ax: 100, ay: 500, bx: 1500, by: 500, r: 4, restitution: 0.1 })] });
+  const m = w.addMarble(800, 480, 0, 0, { r: 9 });
+  run(w, 5);
+  assert.ok(w.marbles.includes(m), 'still there after 5 s');
+  run(w, 5);
+  assert.equal(w.marbles.length, 0, 'gone after 10 s of lying still');
+});
+
+test('marbles that keep moving never dissolve', () => {
+  const w = makeWorld({}, { gravity: 0 });
+  const m = w.addMarble(800, 500, 60, 0, { r: 9 });
+  run(w, 10);
+  assert.ok(w.marbles.includes(m) || m.x > 1500);
+});
+
+test('closed boxes in zero gravity dissipate energy, so marbles do not ricochet forever', () => {
+  const w = makeWorld({}, { gravity: 0, boundsMode: 'walls' });
+  const m = w.addMarble(15, 500, -300, 200, { r: 9 });
+  run(w, 25);
+  assert.ok(Math.hypot(m.vx, m.vy) < 60, `speed=${Math.hypot(m.vx, m.vy)}`);
+});

@@ -18,6 +18,9 @@ const EVENT_MIN_SPEED = 28; // minimum approach speed for a "hit" event
 const EVENT_COOLDOWN = 0.06; // seconds between events of the same marble/collider pair
 const PORTAL_COOLDOWN = 0.4;
 const LOOP_ENTRY_SPEED = 220;
+const IDLE_SPEED = 16; // below this a marble counts as lying still
+const IDLE_LIMIT = 8; // seconds of lying still before a marble dissolves
+const WALL_DAMPING = 0.88; // tangential speed kept when a marble touches a side wall
 const GRID_CELL = 64;
 const GRID_OFFSET_X = 256;
 const GRID_OFFSET_Y = 768;
@@ -123,6 +126,7 @@ export class World {
       px: x,
       py: y,
       pcd: 0,
+      idle: 0,
       hitC: [-1, -1, -1, -1],
       hitT: [-1, -1, -1, -1],
       hitP: 0,
@@ -196,6 +200,12 @@ export class World {
       m.y += m.vy * dt;
       m.angle += m.w * dt;
       m.age += dt;
+      if (sp2 < IDLE_SPEED * IDLE_SPEED) {
+        m.idle += dt;
+        if (m.idle > IDLE_LIMIT) m.dead = true;
+      } else {
+        m.idle = 0;
+      }
     }
 
     if (this.marbleCollisions && marbles.length > 1) this._collideMarbles();
@@ -627,9 +637,11 @@ export class World {
       } else {
         if (m.x < m.r) {
           m.x = m.r;
+          m.vy *= WALL_DAMPING;
           if (m.vx < 0) m.vx *= -0.6;
         } else if (m.x > W - m.r) {
           m.x = W - m.r;
+          m.vy *= WALL_DAMPING;
           if (m.vx > 0) m.vx *= -0.6;
         }
         if (mode === 'walls') {
