@@ -1,0 +1,17 @@
+{
+  "name": "murmelwerk",
+  "version": "1.0.0",
+  "description": "Murmelwerk – eine Klang-Murmelmaschine mit eigener Physik-Engine und Web-Audio-Synthese",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node tests/e2e.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
